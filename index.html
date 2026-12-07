@@ -1,0 +1,1692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSE Field Command | Site Safety & CAPA Portal</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- jsPDF & AutoTable for Executive PDF Report -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <!-- PptxGenJS for Executive PowerPoint Deck -->
+  <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; }
+    .badge-high { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+    .badge-medium { background: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+    .badge-low { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+  </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl items-center gap-3 text-sm font-medium">
+    <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0"></i>
+    <span id="toastMsg">Notification</span>
+  </div>
+
+  <!-- LOADING OVERLAY -->
+  <div id="loader" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center backdrop-blur-sm">
+    <div class="bg-white p-6 rounded-2xl shadow-2xl flex flex-col items-center gap-3 max-w-xs text-center">
+      <div class="w-10 h-10 border-4 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+      <p id="loaderText" class="font-semibold text-slate-700 text-sm">Syncing with HSE Server...</p>
+    </div>
+  </div>
+
+  <!-- ================= LOGIN VIEW (CLEAN CUSTOMER UI) ================= -->
+  <section id="loginView" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+      <div class="bg-amber-500 p-6 text-slate-950 flex items-center gap-3">
+        <img id="loginLogo" src="" alt="Logo" class="w-12 h-12 rounded-xl object-contain bg-white p-1 hidden shadow" />
+        <div id="loginDefaultIcon" class="w-12 h-12 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center shadow shrink-0">
+          <i data-lucide="shield-check" class="w-7 h-7"></i>
+        </div>
+        <div>
+          <h1 id="loginCompanyTitle" class="font-extrabold text-lg leading-tight tracking-tight">HSE FIELD COMMAND</h1>
+          <p id="loginCompanySub" class="text-xs font-semibold text-slate-900/80">Site Safety & CAPA Reporting System</p>
+        </div>
+      </div>
+
+      <form onsubmit="handleLogin(event)" class="p-6 space-y-4">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Safety Officer / Admin ID</label>
+          <div class="relative">
+            <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+            <input id="loginUserId" type="text" required placeholder="Enter User ID" class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm font-medium" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Password</label>
+          <div class="relative">
+            <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+            <input id="loginPassword" type="password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm font-medium" />
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow-lg transition flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4 text-amber-400"></i>
+          Sign In to Shift Portal
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= MAIN PORTAL SHELL ================= -->
+  <div id="appShell" class="hidden flex-1 flex flex-col">
+    <!-- TOP HEADER -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md border-b border-slate-800">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <img id="navLogo" src="" alt="Company Logo" class="w-10 h-10 rounded-lg object-contain bg-white p-1 hidden" />
+          <div id="navDefaultIcon" class="w-10 h-10 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center font-black">
+            <i data-lucide="hard-hat" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 id="navCompanyName" class="font-extrabold text-sm md:text-base tracking-tight">HSE FIELD COMMAND</h1>
+              <span id="roleBadge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">OFFICER</span>
+            </div>
+            <p class="text-xs text-slate-400">Logged in: <strong id="navOfficerName" class="text-white">-</strong> (<span id="navOfficerId">-</span>)</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="shiftDateFilter" type="date" onchange="refreshShiftData()" class="bg-slate-800 border border-slate-700 text-white text-xs rounded-lg px-2.5 py-2 outline-none focus:border-amber-500" />
+          <button type="button" onclick="refreshShiftData()" title="Refresh Data" class="p-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-slate-300">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+          <button type="button" onclick="logout()" class="px-3 py-2 bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 rounded-lg text-xs font-bold flex items-center gap-1.5 transition">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Logout
+          </button>
+        </div>
+      </div>
+
+      <!-- NAVIGATION TABS -->
+      <div class="bg-slate-950/60 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto gap-1 py-1.5 text-xs font-bold">
+          <button type="button" onclick="switchTab('tbt')" id="tab-tbt" class="nav-tab px-4 py-2 rounded-lg flex items-center gap-2 bg-amber-500 text-slate-950 whitespace-nowrap">
+            <i data-lucide="users" class="w-4 h-4"></i> 1. Start-of-Shift TBT
+          </button>
+          <button type="button" onclick="switchTab('obs')" id="tab-obs" class="nav-tab px-4 py-2 rounded-lg flex items-center gap-2 text-slate-300 hover:bg-slate-800 whitespace-nowrap">
+            <i data-lucide="alert-triangle" class="w-4 h-4"></i> 2. Site Observations
+          </button>
+          <button type="button" onclick="switchTab('closure')" id="tab-closure" class="nav-tab px-4 py-2 rounded-lg flex items-center gap-2 text-slate-300 hover:bg-slate-800 whitespace-nowrap">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i> 3. End-of-Shift Closure & Reports
+            <span id="openCountBadge" class="ml-1 px-1.5 py-0.5 bg-red-500 text-white rounded-full text-[10px]">0</span>
+          </button>
+          <button type="button" onclick="switchTab('admin')" id="tab-admin" class="nav-tab hidden px-4 py-2 rounded-lg flex items-center gap-2 text-amber-400 hover:bg-slate-800 whitespace-nowrap ml-auto">
+            <i data-lucide="sliders" class="w-4 h-4"></i> Admin Control Panel
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+
+      <!-- KPI SUMMARY STRIP -->
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-slate-400">TBT Sessions</p>
+          <p id="kpiTbt" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-slate-400">Total Observations</p>
+          <p id="kpiTotalObs" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-red-500">Open / Pending</p>
+          <p id="kpiOpenObs" class="text-2xl font-extrabold text-red-600 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-[11px] font-bold uppercase text-emerald-600">Closed CAPA</p>
+          <p id="kpiClosedObs" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm col-span-2 md:col-span-1">
+          <p class="text-[11px] font-bold uppercase text-blue-600">Good Practices</p>
+          <p id="kpiGoodObs" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- ================= TAB 1: START OF SHIFT TBT ================= -->
+      <section id="panel-tbt" class="space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                <i data-lucide="megaphone" class="w-5 h-5 text-amber-500"></i>
+                Start-of-Shift Toolbox Talk (TBT) Log
+              </h2>
+              <p class="text-xs text-slate-500">Record morning safety briefing, topic covered, group photo, and signed TBT attendance sheet.</p>
+            </div>
+          </div>
+
+          <form onsubmit="submitTBTForm(event)" class="p-6 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Safety Officer (Locked)</label>
+                <input id="tbtOfficerName" type="text" readonly class="w-full px-3 py-2 bg-slate-200/70 text-slate-700 font-bold rounded-lg text-sm cursor-not-allowed" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Date</label>
+                <input id="tbtDate" type="date" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Time</label>
+                <input id="tbtTime" type="time" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Attendees Count</label>
+                <input id="tbtAttendees" type="number" min="1" required placeholder="e.g. 24" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Project Name *</label>
+                <select id="tbtProject" required class="project-select w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Plant / Unit *</label>
+                <select id="tbtPlant" required class="plant-select w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Department *</label>
+                <select id="tbtDept" required class="dept-select w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Supervisor Name *</label>
+                <input id="tbtSupervisor" type="text" required placeholder="Site Supervisor Name" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">TBT Safety Topics Covered *</label>
+              <textarea id="tbtTopic" rows="2" required placeholder="e.g., Full body harness double lanyard anchoring, edge protection inspection, permit-to-work verification..." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm"></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 bg-slate-50/50">
+                <label class="block text-xs font-bold text-slate-700 mb-1">1. TBT Group Photo (Live Site Briefing) *</label>
+                <input id="tbtPhotoInput" type="file" accept="image/*" required onchange="previewCompressedImage(this, 'tbtPhotoPreview')" class="text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-slate-950 hover:file:bg-amber-600" />
+                <img id="tbtPhotoPreview" alt="TBT Photo Preview" class="mt-3 h-36 w-full object-cover rounded-lg hidden border" />
+              </div>
+
+              <div id="tbtFormUploadBox" class="border-2 border-dashed border-slate-300 rounded-xl p-4 bg-slate-50/50">
+                <label class="block text-xs font-bold text-slate-700 mb-1">2. Signed TBT Attendance Form Photo</label>
+                <input id="tbtFormInput" type="file" accept="image/*" onchange="previewCompressedImage(this, 'tbtFormPreview')" class="text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-800 file:text-white hover:file:bg-slate-700" />
+                <img id="tbtFormPreview" alt="TBT Form Preview" class="mt-3 h-36 w-full object-cover rounded-lg hidden border" />
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" class="px-6 py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl shadow-md flex items-center gap-2 text-sm transition">
+                <i data-lucide="upload-cloud" class="w-4 h-4"></i> Submit TBT Log & Proceed to Site Walk
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Today's TBT List -->
+        <div id="tbtHistoryList" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </section>
+
+      <!-- ================= TAB 2: SITE OBSERVATIONS ENTRY ================= -->
+      <section id="panel-obs" class="hidden space-y-6">
+        <div id="tbtWarningBanner" class="hidden bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <i data-lucide="alert-circle" class="w-5 h-5 text-amber-600 shrink-0"></i>
+            <p class="text-xs font-semibold text-amber-900">Safety Policy Notice: Start-of-shift TBT has not been logged yet for today. Please log TBT first.</p>
+          </div>
+          <button type="button" onclick="switchTab('tbt')" class="px-3 py-1.5 bg-amber-500 text-slate-950 text-xs font-bold rounded-lg shrink-0">Go to TBT</button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h2 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                <i data-lucide="eye" class="w-5 h-5 text-red-500"></i>
+                Log Field Safety Observation (Bad Practice / Good Practice)
+              </h2>
+              <p class="text-xs text-slate-500">Enter multiple observations throughout your site inspection. High-risk hazards trigger priority CAPA tracking.</p>
+            </div>
+          </div>
+
+          <form onsubmit="submitObservationForm(event)" class="p-6 space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Safety Officer (Locked)</label>
+                <input id="obsOfficerName" type="text" readonly class="w-full px-3 py-2 bg-slate-200/70 text-slate-700 font-bold rounded-lg text-sm cursor-not-allowed" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Observation Date</label>
+                <input id="obsDate" type="date" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Observation Time</label>
+                <input id="obsTime" type="time" required class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-medium" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Project Name *</label>
+                <select id="obsProject" required class="project-select w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Plant *</label>
+                <select id="obsPlant" required class="plant-select w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Exact Location / Grid / Elevation *</label>
+                <input id="obsLocation" type="text" required placeholder="e.g., Bay-4, EL +12.5m Platform" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Department *</label>
+                <select id="obsDept" required class="dept-select w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Concerned Person / Engineer *</label>
+                <input id="obsConcerned" type="text" required placeholder="Area Engineer / Contractor Lead" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Supervisor Name *</label>
+                <input id="obsSupervisor" type="text" required placeholder="Execution Supervisor" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Observation Type *</label>
+                <select id="obsType" onchange="handleObsTypeChange()" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white font-semibold">
+                  <option value="Bad Practice (Unsafe Condition)">Bad Practice — Unsafe Condition (UC)</option>
+                  <option value="Bad Practice (Unsafe Act)">Bad Practice — Unsafe Act (UA)</option>
+                  <option id="goodPracticeOption" value="Good Practice">Good Practice / Positive Safety</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Hazard / Activity Category *</label>
+                <select id="obsCategory" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white">
+                  <option value="Working at Height">Working at Height</option>
+                  <option value="Scaffolding & Access">Scaffolding & Access</option>
+                  <option value="PPE Compliance">PPE Compliance</option>
+                  <option value="Lifting & Rigging">Lifting & Rigging</option>
+                  <option value="Electrical Safety">Electrical Safety</option>
+                  <option value="Hot Work & Fire">Hot Work & Fire</option>
+                  <option value="Housekeeping & Barricading">Housekeeping & Barricading</option>
+                  <option value="Permit to Work (PTW)">Permit to Work (PTW)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Risk Severity *</label>
+                <select id="obsRisk" required class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white font-semibold">
+                  <option value="High">High / Critical (Stop Work)</option>
+                  <option value="Medium" selected>Medium (Immediate CAPA)</option>
+                  <option value="Low">Low / Positive</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Observation Details *</label>
+                <textarea id="obsDesc" rows="3" required placeholder="Describe what was observed clearly..." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm"></textarea>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Corrective / Preventive Action Required *</label>
+                <textarea id="obsAction" rows="3" required placeholder="Immediate rectification instructed to supervisor..." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm"></textarea>
+              </div>
+            </div>
+
+            <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 bg-slate-50/50">
+              <label class="block text-xs font-bold text-slate-700 mb-1">Site Evidence Photo (Before / Observation Photo) *</label>
+              <input id="obsBeforePhotoInput" type="file" accept="image/*" required onchange="previewCompressedImage(this, 'obsBeforePreview')" class="text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-slate-900 file:text-white hover:file:bg-slate-800" />
+              <img id="obsBeforePreview" alt="Before Photo Preview" class="mt-3 h-44 w-full max-w-md object-cover rounded-lg hidden border" />
+            </div>
+
+            <div class="flex justify-end gap-3">
+              <button type="submit" class="px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-extrabold rounded-xl shadow-md flex items-center gap-2 text-sm transition">
+                <i data-lucide="plus-circle" class="w-4 h-4 text-amber-400"></i> Save Observation & Add Another
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= TAB 3: END OF SHIFT CLOSURE & REPORTS ================= -->
+      <section id="panel-closure" class="hidden space-y-6">
+        <div class="bg-slate-900 text-white p-5 rounded-2xl shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 class="font-extrabold text-base flex items-center gap-2">
+              <i data-lucide="file-bar-chart-2" class="w-5 h-5 text-amber-400"></i>
+              End-of-Shift Verification & Executive Report Generator
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">Update closing status & upload after-rectification photos before downloading Shift PDF or Management PPTX.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="button" id="btnExportPdf" onclick="generatePDFReport()" class="px-4 py-2.5 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow transition">
+              <i data-lucide="file-text" class="w-4 h-4"></i> Download Shift PDF
+            </button>
+            <button type="button" id="btnExportPpt" onclick="generatePPTReport()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl text-xs flex items-center gap-2 shadow transition">
+              <i data-lucide="presentation" class="w-4 h-4"></i> Download Summary PPTX
+            </button>
+          </div>
+        </div>
+
+        <div id="observationsClosureList" class="space-y-4"></div>
+      </section>
+
+      <!-- ================= TAB 4: ADMIN CONTROL PANEL ================= -->
+      <section id="panel-admin" class="hidden space-y-6">
+        <!-- Backend Sync Connection Card (Inside Admin Panel Only) -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="font-extrabold text-slate-800 flex items-center gap-2">
+              <i data-lucide="database" class="w-5 h-5 text-amber-500"></i> Google Sheet Backend Connection
+            </h3>
+            <span id="adminConnBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600">Not Connected</span>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="adminScriptUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs" />
+            <button type="button" onclick="saveAdminScriptUrl()" class="px-5 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs whitespace-nowrap">
+              Save & Sync Server
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="font-extrabold text-slate-800 flex items-center gap-2 border-b pb-3">
+              <i data-lucide="building-2" class="w-5 h-5 text-amber-500"></i> Company Branding & Site Masters
+            </h3>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Company / Organization Name</label>
+              <input id="cfgCompanyName" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-semibold" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Report Subtitle / Tagline</label>
+              <input id="cfgTagline" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Upload Company Logo (Appears in App, PDF & PPT)</label>
+              <input type="file" accept="image/*" onchange="handleLogoUpload(this)" class="text-xs text-slate-600" />
+              <img id="cfgLogoPreview" alt="Company Logo Preview" class="mt-2 h-14 object-contain rounded border p-1 hidden" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Projects List (Comma separated)</label>
+              <textarea id="cfgProjects" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Plants List (Comma separated)</label>
+              <textarea id="cfgPlants" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Departments List (Comma separated)</label>
+              <textarea id="cfgDepartments" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"></textarea>
+            </div>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="font-extrabold text-slate-800 flex items-center gap-2 border-b pb-3">
+              <i data-lucide="toggle-right" class="w-5 h-5 text-amber-500"></i> Portal Feature Toggles
+            </h3>
+
+            <div class="space-y-3 text-sm">
+              <label class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border cursor-pointer">
+                <div>
+                  <p class="font-bold text-slate-800">Enforce Morning TBT Warning</p>
+                  <p class="text-xs text-slate-500">Alert officer if observations are logged before TBT</p>
+                </div>
+                <input id="togTBTRequired" type="checkbox" class="w-5 h-5 accent-amber-500" />
+              </label>
+
+              <label class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border cursor-pointer">
+                <div>
+                  <p class="font-bold text-slate-800">TBT Signed Form Upload</p>
+                  <p class="text-xs text-slate-500">Show secondary photo slot for signed attendance form</p>
+                </div>
+                <input id="togTBTForm" type="checkbox" class="w-5 h-5 accent-amber-500" />
+              </label>
+
+              <label class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border cursor-pointer">
+                <div>
+                  <p class="font-bold text-slate-800">Allow Good Practice Logging</p>
+                  <p class="text-xs text-slate-500">Enable positive safety observation reporting</p>
+                </div>
+                <input id="togGoodPractice" type="checkbox" class="w-5 h-5 accent-amber-500" />
+              </label>
+
+              <label class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border cursor-pointer">
+                <div>
+                  <p class="font-bold text-slate-800">Mandatory Closing Photo for CAPA</p>
+                  <p class="text-xs text-slate-500">Require proof photo before marking status as Closed</p>
+                </div>
+                <input id="togClosingPhoto" type="checkbox" class="w-5 h-5 accent-amber-500" />
+              </label>
+
+              <label class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border cursor-pointer">
+                <div>
+                  <p class="font-bold text-slate-800">Enable PDF Shift Export</p>
+                  <p class="text-xs text-slate-500">Allow officers to download A4 PDF shift summary</p>
+                </div>
+                <input id="togPDF" type="checkbox" class="w-5 h-5 accent-amber-500" />
+              </label>
+
+              <label class="flex items-center justify-between p-3 bg-slate-50 rounded-xl border cursor-pointer">
+                <div>
+                  <p class="font-bold text-slate-800">Enable PowerPoint (PPTX) Export</p>
+                  <p class="text-xs text-slate-500">Allow officers to download summary presentation deck</p>
+                </div>
+                <input id="togPPT" type="checkbox" class="w-5 h-5 accent-amber-500" />
+              </label>
+            </div>
+
+            <button type="button" onclick="saveAdminSettings()" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow transition">
+              Save All Admin Configurations
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <h3 class="font-extrabold text-slate-800 flex items-center gap-2 border-b pb-3">
+            <i data-lucide="user-plus" class="w-5 h-5 text-amber-500"></i> Manage Safety Officer Credentials
+          </h3>
+
+          <form onsubmit="handleAddUser(event)" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3 bg-slate-50 p-4 rounded-xl border">
+            <input id="newUserId" type="text" required placeholder="User ID (e.g. so102)" class="px-3 py-2 border rounded-lg text-xs font-semibold" />
+            <input id="newUserPass" type="text" required placeholder="Password" class="px-3 py-2 border rounded-lg text-xs" />
+            <input id="newUserName" type="text" required placeholder="Officer Full Name" class="px-3 py-2 border rounded-lg text-xs" />
+            <select id="newUserRole" class="px-3 py-2 border rounded-lg text-xs bg-white font-semibold">
+              <option value="OFFICER">OFFICER</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+            <input id="newUserDesig" type="text" placeholder="Designation" value="Site Safety Officer" class="px-3 py-2 border rounded-lg text-xs" />
+            <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg text-xs">
+              + Add / Update User
+            </button>
+          </form>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-600 uppercase">
+                  <th class="p-3">User ID</th>
+                  <th class="p-3">Password</th>
+                  <th class="p-3">Officer Name</th>
+                  <th class="p-3">Role</th>
+                  <th class="p-3">Designation</th>
+                  <th class="p-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="adminUsersTable" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- CLOSING REPORT MODAL -->
+  <div id="closeModal" class="fixed inset-0 bg-slate-900/75 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 class="font-extrabold text-slate-800 flex items-center gap-2">
+          <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600"></i>
+          Observation Closing Report (<span id="modalObsId"></span>)
+        </h3>
+        <button type="button" onclick="closeModalBox()" class="text-slate-400 hover:text-slate-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form onsubmit="submitClosureForm(event)" class="space-y-4">
+        <input type="hidden" id="closeObsIdHidden" />
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">End-of-Shift Status *</label>
+          <select id="closeStatusSelect" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-bold bg-white">
+            <option value="Closed">Closed (Rectified & Verified)</option>
+            <option value="Open">Still Open (Carry Forward to Next Shift)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Closing Action Taken / Remarks *</label>
+          <textarea id="closeRemarksInput" rows="3" required placeholder="Detail physical rectification completed or reason if still open..." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm"></textarea>
+        </div>
+
+        <div class="border-2 border-dashed border-emerald-300 rounded-xl p-4 bg-emerald-50/40">
+          <label class="block text-xs font-bold text-emerald-900 mb-1">Upload Closing Evidence Photo (After Rectification)</label>
+          <input id="closeAfterPhotoInput" type="file" accept="image/*" onchange="previewCompressedImage(this, 'closeAfterPreview')" class="text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white" />
+          <img id="closeAfterPreview" alt="After Photo Preview" class="mt-3 h-40 w-full object-cover rounded-lg hidden border" />
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModalBox()" class="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+          <button type="submit" class="px-5 py-2.5 text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow">
+            Save Closing Report
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Optional: Paste your deployed Apps Script Web App URL inside DEFAULT_SCRIPT_URL before delivering to customer
+    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycby8EyKdjK5xEPjGSODs7qoXN-nYjlark-eg5JbZph-1Vandq-2GRTThDwrE5_dNCiCeag/exec";
+    let SCRIPT_URL = localStorage.getItem("hse_script_url") || DEFAULT_SCRIPT_URL;
+    let currentUser = null;
+    let toastTimer = null;
+
+    // In-memory cache of base64 images so PDF & PPTX always render crisp photos even after Drive URL sync
+    const photoBase64Cache = {};
+
+    let appConfig = JSON.parse(localStorage.getItem("hse_local_config")) || {
+      companyName: "INDUSTRIAL SAFETY & SCAFFOLDING SERVICES",
+      companyTagline: "Zero Harm • Daily HSE Compliance & Field Governance",
+      logoBase64: "",
+      projects: "AM/NS Hazira Expansion, Refinery Turnaround Phase-II, Power Plant Unit-4",
+      plants: "HSM-2, Blast Furnace, Steel Melting Shop, Utilities & Power",
+      departments: "Scaffolding, Mechanical, Civil, Electrical, Rigging & Heavy Lift, Piping",
+      toggleTBTRequired: "true",
+      toggleTBTFormUpload: "true",
+      toggleGoodPractice: "true",
+      toggleClosingPhotoReq: "true",
+      togglePDFExport: "true",
+      togglePPTExport: "true"
+    };
+
+    let localUsers = JSON.parse(localStorage.getItem("hse_local_users")) || [
+      { userId: "admin", password: "admin123", fullName: "Safety Manager (Admin)", role: "ADMIN", designation: "HSE Manager", assignedProject: "All Projects", status: "Active" },
+      { userId: "so101", password: "pass123", fullName: "Rajesh Kumar", role: "OFFICER", designation: "Site Safety Officer", assignedProject: "AM/NS Hazira Expansion", status: "Active" }
+    ];
+
+    let shiftTBTs = JSON.parse(localStorage.getItem("hse_local_tbts")) || [];
+    let shiftObservations = JSON.parse(localStorage.getItem("hse_local_obs")) || [];
+
+    document.addEventListener("DOMContentLoaded", () => {
+      if (window.lucide) lucide.createIcons();
+      const today = new Date().toISOString().split("T")[0];
+      document.getElementById("shiftDateFilter").value = today;
+      document.getElementById("tbtDate").value = today;
+      document.getElementById("obsDate").value = today;
+      setCurrentTimes();
+      applyBrandingToUI();
+      if (SCRIPT_URL) fetchBootstrapFromServer();
+    });
+
+    function setCurrentTimes() {
+      const now = new Date().toTimeString().slice(0, 5);
+      document.getElementById("tbtTime").value = now;
+      document.getElementById("obsTime").value = now;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      document.getElementById("toastMsg").textContent = msg;
+      t.classList.remove("hidden");
+      t.classList.add("flex");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        t.classList.add("hidden");
+        t.classList.remove("flex");
+      }, 3500);
+    }
+
+    function setLoading(show, text = "Syncing with HSE Server...") {
+      const l = document.getElementById("loader");
+      document.getElementById("loaderText").textContent = text;
+      l.style.display = show ? "flex" : "none";
+    }
+
+    function saveAdminScriptUrl() {
+      SCRIPT_URL = document.getElementById("adminScriptUrlInput").value.trim();
+      localStorage.setItem("hse_script_url", SCRIPT_URL);
+      updateAdminConnBadge();
+      if (SCRIPT_URL) {
+        fetchBootstrapFromServer();
+      } else {
+        showToast("Backend URL cleared");
+      }
+    }
+
+    function updateAdminConnBadge() {
+      const badge = document.getElementById("adminConnBadge");
+      const input = document.getElementById("adminScriptUrlInput");
+      if (input) input.value = SCRIPT_URL;
+      if (!badge) return;
+      if (SCRIPT_URL) {
+        badge.textContent = "Connected to Google Sheets";
+        badge.className = "text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800";
+      } else {
+        badge.textContent = "Offline / Local Mode";
+        badge.className = "text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800";
+      }
+    }
+
+    async function apiCall(payload) {
+      if (!SCRIPT_URL) return null;
+      const res = await fetch(SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    async function fetchBootstrapFromServer() {
+      try {
+        setLoading(true, "Loading Company Settings...");
+        const data = await apiCall({ action: "getBootstrap" });
+        if (data && data.status === "ok") {
+          appConfig = Object.assign(appConfig, data.config || {});
+          if (Array.isArray(data.users) && data.users.length) {
+            localUsers = data.users;
+          }
+          localStorage.setItem("hse_local_config", JSON.stringify(appConfig));
+          applyBrandingToUI();
+        }
+      } catch (e) {
+        console.warn("Bootstrap sync fallback:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const userId = document.getElementById("loginUserId").value.trim();
+      const password = document.getElementById("loginPassword").value.trim();
+
+      if (SCRIPT_URL) {
+        setLoading(true, "Authenticating Officer...");
+        try {
+          const res = await apiCall({ action: "login", userId, password });
+          setLoading(false);
+          if (res && res.status === "ok") {
+            currentUser = res.user;
+            if (res.config) appConfig = Object.assign(appConfig, res.config);
+            enterPortal();
+          } else {
+            showToast((res && res.message) || "Invalid User ID or Password");
+          }
+          return;
+        } catch (err) {
+          setLoading(false);
+          showToast("Connection issue; checking local credentials.");
+        }
+      }
+
+      const found = localUsers.find(
+        u => u.userId.toLowerCase() === userId.toLowerCase() && u.password === password && u.status === "Active"
+      );
+      if (!found) {
+        showToast("Invalid User ID or Password");
+        return;
+      }
+      currentUser = found;
+      enterPortal();
+    }
+
+    function enterPortal() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appShell").classList.remove("hidden");
+
+      document.getElementById("navOfficerName").textContent = currentUser.fullName;
+      document.getElementById("navOfficerId").textContent = currentUser.userId;
+      document.getElementById("roleBadge").textContent = currentUser.role;
+      document.getElementById("tbtOfficerName").value = currentUser.fullName;
+      document.getElementById("obsOfficerName").value = currentUser.fullName;
+
+      if (currentUser.role === "ADMIN") {
+        document.getElementById("tab-admin").classList.remove("hidden");
+        populateAdminForm();
+      } else {
+        document.getElementById("tab-admin").classList.add("hidden");
+      }
+
+      applyBrandingToUI();
+      refreshShiftData();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById("appShell").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+      document.getElementById("loginPassword").value = "";
+    }
+
+    function applyBrandingToUI() {
+      document.getElementById("loginCompanyTitle").textContent = appConfig.companyName;
+      document.getElementById("loginCompanySub").textContent = appConfig.companyTagline;
+      document.getElementById("navCompanyName").textContent = appConfig.companyName;
+
+      if (appConfig.logoBase64) {
+        ["loginLogo", "navLogo"].forEach(id => {
+          const el = document.getElementById(id);
+          el.src = appConfig.logoBase64;
+          el.classList.remove("hidden");
+        });
+        document.getElementById("loginDefaultIcon").classList.add("hidden");
+        document.getElementById("navDefaultIcon").classList.add("hidden");
+      }
+
+      populateSelects(".project-select", appConfig.projects);
+      populateSelects(".plant-select", appConfig.plants);
+      populateSelects(".dept-select", appConfig.departments);
+
+      document.getElementById("tbtFormUploadBox").style.display = String(appConfig.toggleTBTFormUpload) === "true" ? "block" : "none";
+      document.getElementById("goodPracticeOption").style.display = String(appConfig.toggleGoodPractice) === "true" ? "block" : "none";
+      document.getElementById("btnExportPdf").style.display = String(appConfig.togglePDFExport) === "true" ? "flex" : "none";
+      document.getElementById("btnExportPpt").style.display = String(appConfig.togglePPTExport) === "true" ? "flex" : "none";
+    }
+
+    function populateSelects(selector, commaString) {
+      const items = (commaString || "").split(",").map(s => s.trim()).filter(Boolean);
+      document.querySelectorAll(selector).forEach(sel => {
+        const prevVal = sel.value;
+        sel.innerHTML = items.map(i => `<option value="${escapeHtml(i)}">${escapeHtml(i)}</option>`).join("");
+        if (items.includes(prevVal)) sel.value = prevVal;
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function switchTab(tabName) {
+      ["tbt", "obs", "closure", "admin"].forEach(t => {
+        const panel = document.getElementById("panel-" + t);
+        if (panel) panel.classList.add("hidden");
+        const btn = document.getElementById("tab-" + t);
+        if (btn) {
+          btn.classList.remove("bg-amber-500", "text-slate-950");
+          btn.classList.add("text-slate-300");
+        }
+      });
+      const activePanel = document.getElementById("panel-" + tabName);
+      if (activePanel) activePanel.classList.remove("hidden");
+      const activeBtn = document.getElementById("tab-" + tabName);
+      if (activeBtn) {
+        activeBtn.classList.add("bg-amber-500", "text-slate-950");
+        activeBtn.classList.remove("text-slate-300");
+      }
+
+      if (tabName === "obs") {
+        const { tbts } = getFilteredRecords();
+        const warn = document.getElementById("tbtWarningBanner");
+        if (String(appConfig.toggleTBTRequired) === "true" && tbts.length === 0) {
+          warn.classList.remove("hidden");
+        } else {
+          warn.classList.add("hidden");
+        }
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function compressImage(file, maxWidth = 900, quality = 0.72) {
+      return new Promise((resolve) => {
+        if (!file) return resolve("");
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            let w = img.width, h = img.height;
+            if (w > maxWidth) {
+              h = Math.round((h * maxWidth) / w);
+              w = maxWidth;
+            }
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function previewCompressedImage(input, previewId) {
+      const file = input.files[0];
+      if (!file) return;
+      const base64 = await compressImage(file);
+      const img = document.getElementById(previewId);
+      img.src = base64;
+      img.dataset.base64 = base64;
+      img.classList.remove("hidden");
+    }
+
+    async function handleLogoUpload(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const b64 = await compressImage(file, 300, 0.85);
+      appConfig.logoBase64 = b64;
+      const prev = document.getElementById("cfgLogoPreview");
+      prev.src = b64;
+      prev.classList.remove("hidden");
+    }
+
+    // ================= UNIVERSAL IMAGE RESOLVER FOR PDF & PPTX =================
+    async function resolveImageForExport(srcOrKey) {
+      if (!srcOrKey) return "";
+      if (srcOrKey.startsWith("data:image")) return srcOrKey;
+      if (photoBase64Cache[srcOrKey]) return photoBase64Cache[srcOrKey];
+
+      // Convert Google Drive link or external URL to JPEG base64 for jsPDF & PptxGenJS
+      let targetUrl = srcOrKey;
+      const driveMatch = srcOrKey.match(/\/d\/([a-zA-Z0-9_-]+)/) || srcOrKey.match(/id=([a-zA-Z0-9_-]+)/);
+      if (driveMatch && driveMatch[1]) {
+        targetUrl = `https://lh3.googleusercontent.com/d/${driveMatch[1]}=s1000`;
+      }
+
+      const tryLoadViaCanvas = (url) => new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth || 800;
+            canvas.height = img.naturalHeight || 600;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
+            photoBase64Cache[srcOrKey] = dataUrl;
+            resolve(dataUrl);
+          } catch (err) {
+            resolve("");
+          }
+        };
+        img.onerror = () => resolve("");
+        img.src = url;
+      });
+
+      let resolved = await tryLoadViaCanvas(targetUrl);
+      if (!resolved && targetUrl.startsWith("http")) {
+        // Fallback via CORS image proxy for Google Drive thumbnails
+        const proxyUrl = "https://images.weserv.nl/?url=" + encodeURIComponent(targetUrl.replace(/^https?:\/\//, "")) + "&output=jpg&q=80";
+        resolved = await tryLoadViaCanvas(proxyUrl);
+      }
+      return resolved;
+    }
+
+    async function submitTBTForm(e) {
+      e.preventDefault();
+      const tbtPhotoB64 = document.getElementById("tbtPhotoPreview").dataset.base64 || "";
+      const tbtFormB64 = document.getElementById("tbtFormPreview").dataset.base64 || "";
+
+      const record = {
+        tbtId: "TBT-" + Date.now().toString().slice(-5),
+        date: document.getElementById("tbtDate").value,
+        time: document.getElementById("tbtTime").value,
+        officerId: currentUser.userId,
+        officerName: currentUser.fullName,
+        project: document.getElementById("tbtProject").value,
+        plant: document.getElementById("tbtPlant").value,
+        department: document.getElementById("tbtDept").value,
+        supervisorName: document.getElementById("tbtSupervisor").value,
+        attendeesCount: document.getElementById("tbtAttendees").value,
+        topic: document.getElementById("tbtTopic").value,
+        tbtPhoto: tbtPhotoB64,
+        tbtFormPhoto: tbtFormB64
+      };
+
+      setLoading(true, "Uploading TBT Evidence...");
+      try {
+        if (SCRIPT_URL) {
+          const res = await apiCall({ action: "submitTBT", data: record });
+          if (res && res.status === "ok") {
+            record.tbtId = res.tbtId || record.tbtId;
+            if (res.photoUrl) {
+              photoBase64Cache[res.photoUrl] = tbtPhotoB64;
+              record.tbtPhoto = res.photoUrl;
+            }
+            if (res.formUrl) {
+              photoBase64Cache[res.formUrl] = tbtFormB64;
+              record.tbtFormPhoto = res.formUrl;
+            }
+          }
+        }
+      } catch (err) {
+        showToast("Saved locally; server sync pending.");
+      }
+      shiftTBTs.unshift(record);
+      localStorage.setItem("hse_local_tbts", JSON.stringify(shiftTBTs));
+      setLoading(false);
+      e.target.reset();
+      document.getElementById("tbtOfficerName").value = currentUser.fullName;
+      document.getElementById("tbtDate").value = document.getElementById("shiftDateFilter").value;
+      document.getElementById("tbtPhotoPreview").classList.add("hidden");
+      document.getElementById("tbtPhotoPreview").dataset.base64 = "";
+      document.getElementById("tbtFormPreview").classList.add("hidden");
+      document.getElementById("tbtFormPreview").dataset.base64 = "";
+      setCurrentTimes();
+      renderAllLists();
+      showToast("Morning TBT Recorded! Ready for Site Inspection.");
+    }
+
+    function handleObsTypeChange() {
+      const type = document.getElementById("obsType").value;
+      if (type === "Good Practice") {
+        document.getElementById("obsRisk").value = "Low";
+      }
+    }
+
+    async function submitObservationForm(e) {
+      e.preventDefault();
+      const beforePhotoB64 = document.getElementById("obsBeforePreview").dataset.base64 || "";
+      const obsType = document.getElementById("obsType").value;
+      const isGood = obsType === "Good Practice";
+
+      const record = {
+        obsId: "OBS-" + Date.now().toString().slice(-5),
+        date: document.getElementById("obsDate").value,
+        time: document.getElementById("obsTime").value,
+        officerId: currentUser.userId,
+        officerName: currentUser.fullName,
+        project: document.getElementById("obsProject").value,
+        plant: document.getElementById("obsPlant").value,
+        location: document.getElementById("obsLocation").value,
+        department: document.getElementById("obsDept").value,
+        concernedPerson: document.getElementById("obsConcerned").value,
+        supervisorName: document.getElementById("obsSupervisor").value,
+        obsType,
+        hazardCategory: document.getElementById("obsCategory").value,
+        riskLevel: document.getElementById("obsRisk").value,
+        description: document.getElementById("obsDesc").value,
+        actionRequired: document.getElementById("obsAction").value,
+        beforePhoto: beforePhotoB64,
+        status: isGood ? "Closed" : "Open",
+        closingRemarks: isGood ? "Positive safety practice acknowledged on site." : "",
+        afterPhoto: "",
+        closedTime: isGood ? document.getElementById("obsTime").value : ""
+      };
+
+      setLoading(true, "Logging Field Observation...");
+      try {
+        if (SCRIPT_URL) {
+          const res = await apiCall({ action: "submitObservation", data: record });
+          if (res && res.status === "ok") {
+            record.obsId = res.obsId || record.obsId;
+            if (res.beforeUrl) {
+              photoBase64Cache[res.beforeUrl] = beforePhotoB64;
+              record.beforePhoto = res.beforeUrl;
+            }
+          }
+        }
+      } catch (err) {
+        showToast("Saved locally; server sync pending.");
+      }
+      shiftObservations.unshift(record);
+      localStorage.setItem("hse_local_obs", JSON.stringify(shiftObservations));
+      setLoading(false);
+
+      document.getElementById("obsLocation").value = "";
+      document.getElementById("obsDesc").value = "";
+      document.getElementById("obsAction").value = "";
+      document.getElementById("obsBeforePhotoInput").value = "";
+      document.getElementById("obsBeforePreview").classList.add("hidden");
+      document.getElementById("obsBeforePreview").dataset.base64 = "";
+      setCurrentTimes();
+      renderAllLists();
+      showToast("Observation Logged! You can add another.");
+    }
+
+    function openCloseModal(obsId) {
+      const obs = shiftObservations.find(o => o.obsId === obsId);
+      if (!obs) return;
+      document.getElementById("modalObsId").textContent = obsId;
+      document.getElementById("closeObsIdHidden").value = obsId;
+      document.getElementById("closeStatusSelect").value = "Closed";
+      document.getElementById("closeRemarksInput").value = obs.closingRemarks || "";
+      document.getElementById("closeAfterPhotoInput").value = "";
+      const prev = document.getElementById("closeAfterPreview");
+      if (obs.afterPhoto) {
+        prev.src = photoBase64Cache[obs.afterPhoto] || obs.afterPhoto;
+        prev.dataset.base64 = photoBase64Cache[obs.afterPhoto] || obs.afterPhoto;
+        prev.classList.remove("hidden");
+      } else {
+        prev.classList.add("hidden");
+        prev.dataset.base64 = "";
+      }
+      document.getElementById("closeModal").style.display = "flex";
+    }
+
+    function closeModalBox() {
+      document.getElementById("closeModal").style.display = "none";
+    }
+
+    async function submitClosureForm(e) {
+      e.preventDefault();
+      const obsId = document.getElementById("closeObsIdHidden").value;
+      const status = document.getElementById("closeStatusSelect").value;
+      const closingRemarks = document.getElementById("closeRemarksInput").value;
+      const rawAfterPhoto = document.getElementById("closeAfterPreview").dataset.base64 || "";
+      let finalAfterPhoto = rawAfterPhoto;
+
+      if (status === "Closed" && String(appConfig.toggleClosingPhotoReq) === "true" && !finalAfterPhoto) {
+        showToast("Admin policy requires a Closing Evidence Photo to mark Closed.");
+        return;
+      }
+
+      const closedTime = new Date().toTimeString().slice(0, 5);
+      setLoading(true, "Updating CAPA Closure...");
+      try {
+        if (SCRIPT_URL) {
+          const res = await apiCall({
+            action: "closeObservation",
+            data: { obsId, status, closingRemarks, afterPhoto: rawAfterPhoto, closedTime }
+          });
+          if (res && res.status === "ok" && res.afterUrl) {
+            photoBase64Cache[res.afterUrl] = rawAfterPhoto;
+            finalAfterPhoto = res.afterUrl;
+          }
+        }
+      } catch (err) {
+        showToast("Updated locally; server sync pending.");
+      }
+
+      const idx = shiftObservations.findIndex(o => o.obsId === obsId);
+      if (idx > -1) {
+        shiftObservations[idx].status = status;
+        shiftObservations[idx].closingRemarks = closingRemarks;
+        shiftObservations[idx].afterPhoto = finalAfterPhoto;
+        shiftObservations[idx].closedTime = closedTime;
+      }
+      localStorage.setItem("hse_local_obs", JSON.stringify(shiftObservations));
+      setLoading(false);
+      closeModalBox();
+      renderAllLists();
+      showToast(`Observation ${obsId} updated to ${status}`);
+    }
+
+    async function refreshShiftData() {
+      const selectedDate = document.getElementById("shiftDateFilter").value;
+      if (SCRIPT_URL && currentUser) {
+        setLoading(true, "Fetching Shift Records...");
+        try {
+          const officerFilter = currentUser.role === "ADMIN" ? "ALL" : currentUser.userId;
+          const res = await apiCall({ action: "getShiftData", officerId: officerFilter, date: selectedDate });
+          if (res && res.status === "ok") {
+            shiftTBTs = res.tbts || [];
+            shiftObservations = res.observations || [];
+          }
+        } catch (e) {
+          console.error(e);
+        } finally {
+          setLoading(false);
+        }
+      }
+      renderAllLists();
+    }
+
+    function getFilteredRecords() {
+      const d = document.getElementById("shiftDateFilter").value;
+      const isAdmin = currentUser && currentUser.role === "ADMIN";
+      const tbts = shiftTBTs.filter(t => (!d || t.date === d) && (!currentUser || isAdmin || t.officerId === currentUser.userId));
+      const obs = shiftObservations.filter(o => (!d || o.date === d) && (!currentUser || isAdmin || o.officerId === currentUser.userId));
+      return { tbts, obs };
+    }
+
+    function renderAllLists() {
+      const { tbts, obs } = getFilteredRecords();
+
+      const openCount = obs.filter(o => o.status !== "Closed").length;
+      const closedCount = obs.filter(o => o.status === "Closed").length;
+      const goodCount = obs.filter(o => o.obsType === "Good Practice").length;
+
+      document.getElementById("kpiTbt").textContent = tbts.length;
+      document.getElementById("kpiTotalObs").textContent = obs.length;
+      document.getElementById("kpiOpenObs").textContent = openCount;
+      document.getElementById("kpiClosedObs").textContent = closedCount;
+      document.getElementById("kpiGoodObs").textContent = goodCount;
+      document.getElementById("openCountBadge").textContent = openCount;
+
+      const tbtContainer = document.getElementById("tbtHistoryList");
+      tbtContainer.innerHTML = tbts.map(t => {
+        const grpImg = photoBase64Cache[t.tbtPhoto] || t.tbtPhoto;
+        const formImg = photoBase64Cache[t.tbtFormPhoto] || t.tbtFormPhoto;
+        return `
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-extrabold text-amber-600">${escapeHtml(t.tbtId)} • ${escapeHtml(t.time)}</span>
+              <span class="px-2 py-0.5 bg-slate-100 rounded font-bold">${escapeHtml(t.attendeesCount)} Workforce</span>
+            </div>
+            <div>
+              <p class="font-bold text-slate-800 text-sm">${escapeHtml(t.project)} — ${escapeHtml(t.plant)} (${escapeHtml(t.department)})</p>
+              <p class="text-xs text-slate-600 mt-1"><strong>Topic:</strong> ${escapeHtml(t.topic)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Supervisor: ${escapeHtml(t.supervisorName)} | Officer: ${escapeHtml(t.officerName)}</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              ${grpImg ? `<div><p class="text-[10px] font-bold text-slate-400 mb-1">TBT Group Photo</p><img src="${grpImg}" alt="TBT Group" class="w-full h-28 rounded-lg object-cover border" /></div>` : ""}
+              ${formImg ? `<div><p class="text-[10px] font-bold text-slate-400 mb-1">Signed TBT Form</p><img src="${formImg}" alt="TBT Form" class="w-full h-28 rounded-lg object-cover border" /></div>` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const obsContainer = document.getElementById("observationsClosureList");
+      if (obs.length === 0) {
+        obsContainer.innerHTML = `<div class="bg-white p-10 rounded-2xl border text-center text-slate-400 text-sm">No observations logged for this date yet.</div>`;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      obsContainer.innerHTML = obs.map(o => {
+        const riskClass = o.riskLevel === "High" ? "badge-high" : o.riskLevel === "Medium" ? "badge-medium" : "badge-low";
+        const isClosed = o.status === "Closed";
+        const beforeSrc = photoBase64Cache[o.beforePhoto] || o.beforePhoto;
+        const afterSrc = photoBase64Cache[o.afterPhoto] || o.afterPhoto;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3 bg-slate-50 border-b flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-extrabold text-xs text-slate-900">${escapeHtml(o.obsId)}</span>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${riskClass}">${escapeHtml(o.riskLevel)} Risk</span>
+                <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">${escapeHtml(o.obsType)}</span>
+                <span class="text-xs text-slate-500">${escapeHtml(o.time)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold px-3 py-1 rounded-full ${isClosed ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">
+                  ${isClosed ? '✓ CLOSED' : '● OPEN'}
+                </span>
+                <button type="button" onclick="openCloseModal('${escapeHtml(o.obsId)}')" class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-lg flex items-center gap-1.5">
+                  <i data-lucide="camera" class="w-3.5 h-3.5 text-amber-400"></i> ${isClosed ? 'Edit Closure' : 'Close & Upload Photo'}
+                </button>
+              </div>
+            </div>
+
+            <div class="p-5 grid grid-cols-1 md:grid-cols-12 gap-4 text-xs">
+              <div class="md:col-span-6 space-y-2">
+                <p class="font-bold text-slate-800 text-sm">${escapeHtml(o.project)} • ${escapeHtml(o.plant)} • <span class="text-amber-600">${escapeHtml(o.location)}</span></p>
+                <p class="text-slate-500"><strong>Dept:</strong> ${escapeHtml(o.department)} | <strong>Concerned:</strong> ${escapeHtml(o.concernedPerson)} | <strong>Sup:</strong> ${escapeHtml(o.supervisorName)}</p>
+                <p class="text-slate-700 bg-slate-50 p-2.5 rounded-lg border"><strong>Observation (${escapeHtml(o.hazardCategory)}):</strong> ${escapeHtml(o.description)}</p>
+                <p class="text-slate-700"><strong>CAPA Instructed:</strong> ${escapeHtml(o.actionRequired)}</p>
+                ${o.closingRemarks ? `<p class="text-emerald-800 bg-emerald-50 p-2.5 rounded-lg border border-emerald-200"><strong>Closing Report (${escapeHtml(o.closedTime || 'End of Shift')}):</strong> ${escapeHtml(o.closingRemarks)}</p>` : ''}
+              </div>
+
+              <div class="md:col-span-6 grid grid-cols-2 gap-3">
+                <div>
+                  <p class="text-[10px] font-bold uppercase text-slate-400 mb-1">Before / Observation Photo</p>
+                  ${beforeSrc ? `<img src="${beforeSrc}" alt="Before Photo" class="h-36 w-full object-cover rounded-xl border" />` : `<div class="h-36 bg-slate-100 rounded-xl flex items-center justify-center text-slate-400">No Photo</div>`}
+                </div>
+                <div>
+                  <p class="text-[10px] font-bold uppercase text-emerald-600 mb-1">After / Closing Photo</p>
+                  ${afterSrc ? `<img src="${afterSrc}" alt="After Photo" class="h-36 w-full object-cover rounded-xl border border-emerald-300" />` : `<div class="h-36 bg-slate-50 border-2 border-dashed rounded-xl flex items-center justify-center text-slate-400 text-center p-2">Pending End-of-Shift Photo</div>`}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function populateAdminForm() {
+      updateAdminConnBadge();
+      document.getElementById("cfgCompanyName").value = appConfig.companyName;
+      document.getElementById("cfgTagline").value = appConfig.companyTagline;
+      document.getElementById("cfgProjects").value = appConfig.projects;
+      document.getElementById("cfgPlants").value = appConfig.plants;
+      document.getElementById("cfgDepartments").value = appConfig.departments;
+
+      document.getElementById("togTBTRequired").checked = String(appConfig.toggleTBTRequired) === "true";
+      document.getElementById("togTBTForm").checked = String(appConfig.toggleTBTFormUpload) === "true";
+      document.getElementById("togGoodPractice").checked = String(appConfig.toggleGoodPractice) === "true";
+      document.getElementById("togClosingPhoto").checked = String(appConfig.toggleClosingPhotoReq) === "true";
+      document.getElementById("togPDF").checked = String(appConfig.togglePDFExport) === "true";
+      document.getElementById("togPPT").checked = String(appConfig.togglePPTExport) === "true";
+
+      if (appConfig.logoBase64) {
+        const prev = document.getElementById("cfgLogoPreview");
+        prev.src = appConfig.logoBase64;
+        prev.classList.remove("hidden");
+      }
+      renderAdminUsersTable();
+    }
+
+    async function saveAdminSettings() {
+      appConfig.companyName = document.getElementById("cfgCompanyName").value.trim();
+      appConfig.companyTagline = document.getElementById("cfgTagline").value.trim();
+      appConfig.projects = document.getElementById("cfgProjects").value.trim();
+      appConfig.plants = document.getElementById("cfgPlants").value.trim();
+      appConfig.departments = document.getElementById("cfgDepartments").value.trim();
+
+      appConfig.toggleTBTRequired = String(document.getElementById("togTBTRequired").checked);
+      appConfig.toggleTBTFormUpload = String(document.getElementById("togTBTForm").checked);
+      appConfig.toggleGoodPractice = String(document.getElementById("togGoodPractice").checked);
+      appConfig.toggleClosingPhotoReq = String(document.getElementById("togClosingPhoto").checked);
+      appConfig.togglePDFExport = String(document.getElementById("togPDF").checked);
+      appConfig.togglePPTExport = String(document.getElementById("togPPT").checked);
+
+      setLoading(true, "Saving Admin Configuration...");
+      try {
+        if (SCRIPT_URL) {
+          await apiCall({ action: "saveConfig", config: appConfig });
+        }
+      } catch (err) {
+        showToast("Saved locally; server sync pending.");
+      }
+      localStorage.setItem("hse_local_config", JSON.stringify(appConfig));
+      setLoading(false);
+      applyBrandingToUI();
+      showToast("Admin Settings & Feature Toggles Saved!");
+    }
+
+    function renderAdminUsersTable() {
+      const tbody = document.getElementById("adminUsersTable");
+      tbody.innerHTML = localUsers.map(u => `
+        <tr>
+          <td class="p-3 font-bold">${escapeHtml(u.userId)}</td>
+          <td class="p-3 font-mono text-slate-500">${escapeHtml(u.password)}</td>
+          <td class="p-3 font-semibold">${escapeHtml(u.fullName)}</td>
+          <td class="p-3"><span class="px-2 py-0.5 rounded bg-slate-200 font-bold text-[10px]">${escapeHtml(u.role)}</span></td>
+          <td class="p-3">${escapeHtml(u.designation)}</td>
+          <td class="p-3 text-right">
+            ${u.userId !== "admin" ? `<button type="button" onclick="deleteUser('${escapeHtml(u.userId)}')" class="text-red-600 hover:underline font-bold">Remove</button>` : '<span class="text-slate-400">System</span>'}
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    async function handleAddUser(e) {
+      e.preventDefault();
+      const user = {
+        userId: document.getElementById("newUserId").value.trim(),
+        password: document.getElementById("newUserPass").value.trim(),
+        fullName: document.getElementById("newUserName").value.trim(),
+        role: document.getElementById("newUserRole").value,
+        designation: document.getElementById("newUserDesig").value.trim(),
+        assignedProject: "All Projects",
+        status: "Active"
+      };
+      setLoading(true, "Saving User...");
+      try {
+        if (SCRIPT_URL) {
+          await apiCall({ action: "saveUser", user });
+        }
+      } catch (err) {}
+      const idx = localUsers.findIndex(x => x.userId.toLowerCase() === user.userId.toLowerCase());
+      if (idx > -1) localUsers[idx] = user;
+      else localUsers.push(user);
+      localStorage.setItem("hse_local_users", JSON.stringify(localUsers));
+      setLoading(false);
+      e.target.reset();
+      renderAdminUsersTable();
+      showToast("Officer Credentials Saved");
+    }
+
+    async function deleteUser(userId) {
+      setLoading(true, "Removing User...");
+      try {
+        if (SCRIPT_URL) await apiCall({ action: "deleteUser", userId });
+      } catch (err) {}
+      localUsers = localUsers.filter(u => u.userId !== userId);
+      localStorage.setItem("hse_local_users", JSON.stringify(localUsers));
+      setLoading(false);
+      renderAdminUsersTable();
+      showToast("User Removed");
+    }
+
+    // ================= EXECUTIVE PDF REPORT (WITH ALL TBT & OBSERVATION PHOTOS) =================
+    async function generatePDFReport() {
+      const { tbts, obs } = getFilteredRecords();
+      const dateStr = document.getElementById("shiftDateFilter").value;
+      const officerLabel = currentUser ? `${currentUser.fullName} (${currentUser.userId})` : "Safety Officer";
+
+      setLoading(true, "Compiling PDF & Photographic Evidence...");
+      try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF("p", "mm", "a4");
+
+        // Header Banner
+        doc.setFillColor(15, 23, 42);
+        doc.rect(0, 0, 210, 28, "F");
+
+        let titleX = 14;
+        if (appConfig.logoBase64 && appConfig.logoBase64.startsWith("data:image")) {
+          try {
+            doc.addImage(appConfig.logoBase64, "JPEG", 14, 5, 18, 18);
+            titleX = 36;
+          } catch (e) {}
+        }
+
+        doc.setTextColor(245, 158, 11);
+        doc.setFontSize(14);
+        doc.setFont("helvetica", "bold");
+        doc.text((appConfig.companyName || "HSE SHIFT REPORT").toUpperCase(), titleX, 12);
+
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(8.5);
+        doc.setFont("helvetica", "normal");
+        doc.text(`DAILY SITE SAFETY & CAPA SHIFT REPORT | Date: ${dateStr} | Officer: ${officerLabel}`, titleX, 20);
+
+        // 1. KPI Summary Table
+        const openCount = obs.filter(o => o.status !== "Closed").length;
+        const closedCount = obs.filter(o => o.status === "Closed").length;
+        const highCount = obs.filter(o => o.riskLevel === "High").length;
+
+        doc.setTextColor(30, 41, 59);
+        doc.setFontSize(11);
+        doc.setFont("helvetica", "bold");
+        doc.text("1. SHIFT EXECUTIVE SUMMARY", 14, 37);
+
+        doc.autoTable({
+          startY: 40,
+          head: [["TBT Sessions", "Total Observations", "High Risk", "Closed CAPA", "Pending Open", "Closure Rate"]],
+          body: [[
+            tbts.length,
+            obs.length,
+            highCount,
+            closedCount,
+            openCount,
+            obs.length ? Math.round((closedCount / obs.length) * 100) + "%" : "100%"
+          ]],
+          theme: "grid",
+          headStyles: { fillColor: [245, 158, 11], textColor: [15, 23, 42], fontStyle: "bold" },
+          styles: { halign: "center", fontSize: 9 }
+        });
+
+        // 2. TBT Log Table
+        let nextY = doc.lastAutoTable.finalY + 8;
+        doc.setFontSize(11);
+        doc.text("2. TOOLBOX TALK (TBT) BRIEFING LOG", 14, nextY);
+
+        doc.autoTable({
+          startY: nextY + 3,
+          head: [["Time", "Project / Plant", "Dept", "Supervisor", "Attendees", "Topics Covered"]],
+          body: tbts.length ? tbts.map(t => [
+            t.time, `${t.project}\n(${t.plant})`, t.department, t.supervisorName, t.attendeesCount, t.topic
+          ]) : [["-", "No TBT logged for selected date", "-", "-", "-", "-"]],
+          theme: "striped",
+          headStyles: { fillColor: [30, 41, 59] },
+          styles: { fontSize: 8 }
+        });
+
+        // 3. Observations Register Table
+        nextY = doc.lastAutoTable.finalY + 8;
+        doc.setFontSize(11);
+        doc.text("3. FIELD SAFETY OBSERVATIONS & CAPA REGISTER", 14, nextY);
+
+        doc.autoTable({
+          startY: nextY + 3,
+          head: [["ID / Time", "Location & Dept", "Type / Risk", "Observation & Action", "Concerned / Sup", "Status & Closure"]],
+          body: obs.length ? obs.map(o => [
+            `${o.obsId}\n${o.time}`,
+            `${o.plant}\n${o.location}\n(${o.department})`,
+            `${o.obsType}\n[${o.riskLevel}]`,
+            `Obs: ${o.description}\nCAPA: ${o.actionRequired}`,
+            `Eng: ${o.concernedPerson}\nSup: ${o.supervisorName}`,
+            `${String(o.status).toUpperCase()}\n${o.closingRemarks || "Pending"}`
+          ]) : [["-", "No observations recorded", "-", "-", "-", "-"]],
+          theme: "grid",
+          headStyles: { fillColor: [30, 41, 59] },
+          styles: { fontSize: 7.5, cellPadding: 2 }
+        });
+
+        // 4. TBT Photographic Evidence Section (Group Photo + Signed Attendance Sheet)
+        if (tbts.length > 0) {
+          doc.addPage();
+          doc.setFontSize(12);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(15, 23, 42);
+          doc.text("4. TOOLBOX TALK (TBT) PHOTOGRAPHIC & ATTENDANCE RECORDS", 14, 16);
+          let yPos = 24;
+
+          for (const t of tbts) {
+            if (yPos > 220) { doc.addPage(); yPos = 20; }
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "bold");
+            doc.text(`${t.tbtId} | ${t.time} | ${t.project} (${t.plant}) | Supervisor: ${t.supervisorName}`, 14, yPos);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8);
+            doc.text(`Topic: ${String(t.topic).slice(0, 105)}`, 14, yPos + 4.5);
+
+            const grpB64 = await resolveImageForExport(t.tbtPhoto);
+            const formB64 = await resolveImageForExport(t.tbtFormPhoto);
+
+            doc.setFontSize(7.5);
+            doc.text("TBT Briefing Group Photo", 14, yPos + 9.5);
+            if (grpB64) {
+              try { doc.addImage(grpB64, "JPEG", 14, yPos + 11, 86, 52); } catch (e) {}
+            } else {
+              doc.rect(14, yPos + 11, 86, 52);
+              doc.text("No Group Photo", 42, yPos + 37);
+            }
+
+            doc.text("Signed TBT Attendance Sheet", 108, yPos + 9.5);
+            if (formB64) {
+              try { doc.addImage(formB64, "JPEG", 108, yPos + 11, 86, 52); } catch (e) {}
+            } else {
+              doc.rect(108, yPos + 11, 86, 52);
+              doc.text("No Attendance Form Uploaded", 130, yPos + 37);
+            }
+            yPos += 70;
+          }
+        }
+
+        // 5. ALL Observation Before vs After Evidence Photos
+        if (obs.length > 0) {
+          doc.addPage();
+          doc.setFontSize(12);
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(15, 23, 42);
+          doc.text("5. SITE OBSERVATIONS — BEFORE vs. AFTER RECTIFICATION PHOTOS", 14, 16);
+          let yPos = 24;
+
+          for (const o of obs) {
+            if (yPos > 215) { doc.addPage(); yPos = 20; }
+            doc.setFontSize(9);
+            doc.setFont("helvetica", "bold");
+            doc.text(`${o.obsId} [${o.riskLevel} Risk] | ${o.plant} - ${o.location} | Status: ${String(o.status).toUpperCase()}`, 14, yPos);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(8);
+            doc.text(`Finding: ${String(o.description).slice(0, 105)}`, 14, yPos + 4.5);
+
+            const beforeB64 = await resolveImageForExport(o.beforePhoto);
+            const afterB64 = await resolveImageForExport(o.afterPhoto);
+
+            doc.setFontSize(7.5);
+            doc.setTextColor(185, 28, 28);
+            doc.text("BEFORE / OBSERVATION PHOTO", 14, yPos + 9.5);
+            if (beforeB64) {
+              try { doc.addImage(beforeB64, "JPEG", 14, yPos + 11, 86, 52); } catch (e) {}
+            } else {
+              doc.setTextColor(100, 116, 139);
+              doc.rect(14, yPos + 11, 86, 52);
+              doc.text("No Observation Photo", 40, yPos + 37);
+            }
+
+            doc.setTextColor(4, 120, 87);
+            doc.text("AFTER / CLOSING VERIFICATION PHOTO", 108, yPos + 9.5);
+            if (afterB64) {
+              try { doc.addImage(afterB64, "JPEG", 108, yPos + 11, 86, 52); } catch (e) {}
+            } else {
+              doc.setTextColor(100, 116, 139);
+              doc.rect(108, yPos + 11, 86, 52);
+              doc.text(o.obsType === "Good Practice" ? "Good Practice Logged" : "Closure Photo Pending", 132, yPos + 37);
+            }
+            doc.setTextColor(15, 23, 42);
+            yPos += 70;
+          }
+        }
+
+        // Sign-off Footer on last page
+        doc.setFontSize(9);
+        doc.setFont("helvetica", "bold");
+        doc.text(`Prepared By: ${currentUser ? currentUser.fullName : "Safety Officer"}`, 14, 284);
+        doc.text("Reviewed By: Site Safety Manager / Project Head", 122, 284);
+
+        doc.save(`HSE_Shift_Report_${dateStr}_${currentUser ? currentUser.userId : "shift"}.pdf`);
+        showToast("Shift PDF Report with All Photos Downloaded!");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // ================= EXECUTIVE PPTX PRESENTATION (WITH ALL TBT & OBSERVATION PHOTOS) =================
+    async function generatePPTReport() {
+      const { tbts, obs } = getFilteredRecords();
+      const dateStr = document.getElementById("shiftDateFilter").value;
+      const officerLabel = currentUser ? `${currentUser.fullName} (${currentUser.userId})` : "Safety Officer";
+
+      setLoading(true, "Generating Presentation Deck with Photos...");
+      try {
+        const pptx = new PptxGenJS();
+        pptx.layout = "LAYOUT_WIDE";
+
+        // SLIDE 1: COVER SLIDE
+        const slide1 = pptx.addSlide();
+        slide1.background = { color: "0F172A" };
+        slide1.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 0.35, h: 7.5, fill: { color: "F59E0B" } });
+        if (appConfig.logoBase64 && appConfig.logoBase64.startsWith("data:image")) {
+          slide1.addImage({ data: appConfig.logoBase64, x: 0.9, y: 0.7, w: 1.1, h: 1.1 });
+        }
+        slide1.addText((appConfig.companyName || "HSE FIELD COMMAND").toUpperCase(), {
+          x: 0.9, y: 2.0, w: 11.5, h: 0.8, fontSize: 28, bold: true, color: "F59E0B"
+        });
+        slide1.addText("DAILY HSE SHIFT SUMMARY & CAPA CLOSURE PRESENTATION", {
+          x: 0.9, y: 2.9, w: 11.5, h: 0.7, fontSize: 20, bold: true, color: "FFFFFF"
+        });
+        slide1.addText(`Shift Date: ${dateStr}   |   Safety Officer: ${officerLabel}`, {
+          x: 0.9, y: 3.9, w: 11.5, h: 0.5, fontSize: 14, color: "CBD5E1"
+        });
+
+        // SLIDE 2: EXECUTIVE KPI DASHBOARD & TBT TABLE
+        const slide2 = pptx.addSlide();
+        slide2.addText("1. Shift Safety KPIs & Morning TBT Summary", {
+          x: 0.5, y: 0.4, w: 12, h: 0.5, fontSize: 20, bold: true, color: "0F172A"
+        });
+
+        const openCount = obs.filter(o => o.status !== "Closed").length;
+        const closedCount = obs.filter(o => o.status === "Closed").length;
+        const goodCount = obs.filter(o => o.obsType === "Good Practice").length;
+
+        const kpis = [
+          { label: "TBT SESSIONS", val: String(tbts.length), col: "0F172A" },
+          { label: "OBSERVATIONS", val: String(obs.length), col: "1E293B" },
+          { label: "CLOSED CAPA", val: String(closedCount), col: "059669" },
+          { label: "PENDING OPEN", val: String(openCount), col: "DC2626" },
+          { label: "GOOD PRACTICES", val: String(goodCount), col: "2563EB" }
+        ];
+
+        kpis.forEach((k, idx) => {
+          const xPos = 0.5 + idx * 2.5;
+          slide2.addShape(pptx.ShapeType.roundRect, { x: xPos, y: 1.1, w: 2.3, h: 1.3, fill: { color: k.col } });
+          slide2.addText(k.val, { x: xPos, y: 1.2, w: 2.3, h: 0.7, fontSize: 26, bold: true, color: "FFFFFF", align: "center" });
+          slide2.addText(k.label, { x: xPos, y: 1.9, w: 2.3, h: 0.4, fontSize: 10, bold: true, color: "F8FAFC", align: "center" });
+        });
+
+        const tbtTableRows = [
+          [
+            { text: "Time", options: { bold: true, fill: "0F172A", color: "FFFFFF" } },
+            { text: "Project & Plant", options: { bold: true, fill: "0F172A", color: "FFFFFF" } },
+            { text: "Department", options: { bold: true, fill: "0F172A", color: "FFFFFF" } },
+            { text: "Supervisor", options: { bold: true, fill: "0F172A", color: "FFFFFF" } },
+            { text: "Workforce", options: { bold: true, fill: "0F172A", color: "FFFFFF" } },
+            { text: "TBT Topic Covered", options: { bold: true, fill: "0F172A", color: "FFFFFF" } }
+          ],
+          ...(tbts.length ? tbts.map(t => [t.time, `${t.project} - ${t.plant}`, t.department, t.supervisorName, String(t.attendeesCount), t.topic])
+            : [["-", "No TBT Recorded", "-", "-", "-", "-"]])
+        ];
+
+        slide2.addTable(tbtTableRows, { x: 0.5, y: 2.7, w: 12.3, fontSize: 10, border: { pt: 1, color: "CBD5E1" } });
+
+        // SLIDE 3+: TBT PHOTOGRAPHIC EVIDENCE SLIDES
+        for (let i = 0; i < tbts.length; i++) {
+          const t = tbts[i];
+          const ts = pptx.addSlide();
+          ts.addText(`Toolbox Talk #${i + 1} (${t.tbtId}) — ${t.project} (${t.plant})`, {
+            x: 0.5, y: 0.35, w: 12.3, h: 0.5, fontSize: 18, bold: true, color: "0F172A"
+          });
+          ts.addText(
+            `Time: ${t.time}   |   Department: ${t.department}   |   Supervisor: ${t.supervisorName}   |   Attendees: ${t.attendeesCount}\n` +
+            `Topics Covered: ${t.topic}`,
+            { x: 0.5, y: 0.95, w: 12.3, h: 1.0, fontSize: 11, color: "334155", fill: { color: "F8FAFC" } }
+          );
+
+          const grpB64 = await resolveImageForExport(t.tbtPhoto);
+          const formB64 = await resolveImageForExport(t.tbtFormPhoto);
+
+          ts.addText("TBT BRIEFING GROUP PHOTO", { x: 0.5, y: 2.15, w: 5.9, h: 0.3, fontSize: 11, bold: true, color: "D97706" });
+          if (grpB64) {
+            ts.addImage({ data: grpB64, x: 0.5, y: 2.5, w: 5.9, h: 4.3 });
+          } else {
+            ts.addShape(pptx.ShapeType.rect, { x: 0.5, y: 2.5, w: 5.9, h: 4.3, fill: { color: "E2E8F0" } });
+            ts.addText("No Group Photo Uploaded", { x: 0.5, y: 4.4, w: 5.9, h: 0.4, fontSize: 12, color: "64748B", align: "center" });
+          }
+
+          ts.addText("SIGNED TBT ATTENDANCE SHEET", { x: 6.9, y: 2.15, w: 5.9, h: 0.3, fontSize: 11, bold: true, color: "0F172A" });
+          if (formB64) {
+            ts.addImage({ data: formB64, x: 6.9, y: 2.5, w: 5.9, h: 4.3 });
+          } else {
+            ts.addShape(pptx.ShapeType.rect, { x: 6.9, y: 2.5, w: 5.9, h: 4.3, fill: { color: "F1F5F9" } });
+            ts.addText("No Attendance Sheet Photo", { x: 6.9, y: 4.4, w: 5.9, h: 0.4, fontSize: 12, color: "64748B", align: "center" });
+          }
+        }
+
+        // SLIDE 4+: INDIVIDUAL OBSERVATION BEFORE vs AFTER SLIDES
+        for (let idx = 0; idx < obs.length; idx++) {
+          const o = obs[idx];
+          const s = pptx.addSlide();
+          const isClosed = o.status === "Closed";
+
+          s.addText(`Observation #${idx + 1} (${o.obsId}) — ${o.obsType} [${o.riskLevel} Risk]`, {
+            x: 0.5, y: 0.35, w: 9.5, h: 0.5, fontSize: 18, bold: true, color: "0F172A"
+          });
+          s.addShape(pptx.ShapeType.roundRect, {
+            x: 10.5, y: 0.35, w: 2.3, h: 0.45, fill: { color: isClosed ? "059669" : "DC2626" }
+          });
+          s.addText(String(o.status).toUpperCase(), {
+            x: 10.5, y: 0.35, w: 2.3, h: 0.45, fontSize: 12, bold: true, color: "FFFFFF", align: "center"
+          });
+
+          s.addText(
+            `Location: ${o.project} | ${o.plant} | ${o.location} (${o.department})\n` +
+            `Concerned Person: ${o.concernedPerson}   |   Supervisor: ${o.supervisorName}\n` +
+            `Finding: ${o.description}\n` +
+            `Action / Closure: ${o.closingRemarks || o.actionRequired}`,
+            { x: 0.5, y: 0.95, w: 12.3, h: 1.5, fontSize: 11, color: "334155", fill: { color: "F8FAFC" } }
+          );
+
+          const beforeB64 = await resolveImageForExport(o.beforePhoto);
+          const afterB64 = await resolveImageForExport(o.afterPhoto);
+
+          s.addText("BEFORE / OBSERVATION EVIDENCE", { x: 0.5, y: 2.6, w: 5.9, h: 0.3, fontSize: 10, bold: true, color: "B91C1C" });
+          if (beforeB64) {
+            s.addImage({ data: beforeB64, x: 0.5, y: 2.95, w: 5.9, h: 3.9 });
+          } else {
+            s.addShape(pptx.ShapeType.rect, { x: 0.5, y: 2.95, w: 5.9, h: 3.9, fill: { color: "E2E8F0" } });
+            s.addText("No Observation Photo", { x: 0.5, y: 4.7, w: 5.9, h: 0.4, fontSize: 12, color: "64748B", align: "center" });
+          }
+
+          s.addText("AFTER / CLOSING VERIFICATION", { x: 6.9, y: 2.6, w: 5.9, h: 0.3, fontSize: 10, bold: true, color: "047857" });
+          if (afterB64) {
+            s.addImage({ data: afterB64, x: 6.9, y: 2.95, w: 5.9, h: 3.9 });
+          } else {
+            s.addShape(pptx.ShapeType.rect, { x: 6.9, y: 2.95, w: 5.9, h: 3.9, fill: { color: "F1F5F9" } });
+            s.addText(o.obsType === "Good Practice" ? "Good Practice Logged" : "Pending Rectification Photo", {
+              x: 6.9, y: 4.7, w: 5.9, h: 0.4, fontSize: 12, color: "64748B", align: "center"
+            });
+          }
+        }
+
+        await pptx.writeFile({ fileName: `HSE_Executive_Deck_${dateStr}_${currentUser ? currentUser.userId : "shift"}.pptx` });
+        showToast("Executive Summary PPTX with All Photos Downloaded!");
+      } finally {
+        setLoading(false);
+      }
+    }
+  </script>
+</body>
+</html>
